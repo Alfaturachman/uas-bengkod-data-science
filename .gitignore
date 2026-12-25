@@ -1,0 +1,35 @@
+# Folder presentasi & materi soal (tidak perlu di-upload ke GitHub)
+presentasi/
+soal/
+
+# Dokumen pengumpulan & catatan internal
+PENGUMPULAN_UAS_DATA_SCIENCE.docx
+doc.md
+pipeline.md
+*.docx
+*.pdf
+*.pptx
+~$*
+
+# Dataset mentah (aplikasi Streamlit memakai model tersimpan di website/models/)
+dataset.csv
+UAS_DS_BENGKOD.csv
+
+# Python & Jupyter
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+
+# Virtual environment & secrets
+.venv/
+venv/
+env/
+.env
+website/.streamlit/secrets.toml
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
