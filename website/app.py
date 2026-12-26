@@ -1,4 +1,5 @@
 import os
+import base64
 import joblib
 import numpy as np
 import pandas as pd
@@ -45,24 +46,39 @@ st.markdown("""
     }
 
     /* Header & Tipografi */
-    .top-header {
+    .brand-bar {
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
-        align-items: flex-end;
+        align-items: center;
         gap: 0.75rem;
-        margin-bottom: 0.9rem;
+        padding-bottom: 0.7rem;
+        margin-bottom: 0.85rem;
+        border-bottom: 1px solid #E2E8F0;
     }
-    .eyebrow-text {
+    .brand-logos {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+    }
+    .brand-sep {
+        width: 1px;
+        height: 28px;
+        background-color: #CBD5E1;
+    }
+    .brand-tag {
         font-size: 0.75rem;
         font-weight: 700;
         letter-spacing: 0.08em;
         text-transform: uppercase;
         color: #0052CC;
-        margin-bottom: 0.2rem;
+        margin-left: 0.25rem;
+    }
+    .top-header {
+        margin-bottom: 0.85rem;
     }
     .hero-title {
-        font-size: 1.85rem;
+        font-size: 1.82rem;
         font-weight: 700;
         letter-spacing: -0.025em;
         line-height: 1.15;
@@ -70,9 +86,9 @@ st.markdown("""
         margin: 0;
     }
     .hero-subtitle {
-        font-size: 0.94rem;
+        font-size: 0.93rem;
         color: #475569;
-        margin-top: 0.3rem;
+        margin-top: 0.28rem;
         margin-bottom: 0;
     }
     .student-pill {
@@ -85,6 +101,48 @@ st.markdown("""
         font-size: 0.82rem;
         font-weight: 600;
         white-space: nowrap;
+    }
+    .empty-state-card {
+        background-color: #FFFFFF;
+        border: 1px dashed #CBD5E1;
+        border-radius: 14px;
+        padding: 1.35rem 1.4rem;
+        margin-bottom: 0.95rem;
+    }
+    .preset-notice {
+        background-color: #EFF6FF;
+        border: 1px solid #BFDBFE;
+        color: #1E40AF;
+        border-radius: 10px;
+        padding: 0.65rem 0.9rem;
+        font-size: 0.84rem;
+        font-weight: 600;
+        margin-bottom: 0.85rem;
+    }
+    .mini-kpi-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.65rem;
+        margin-top: 0.55rem;
+    }
+    .mini-kpi {
+        background-color: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 0.65rem 0.8rem;
+    }
+    .mini-kpi-lbl {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #64748B;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .mini-kpi-val {
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: #0F172A;
+        margin-top: 0.1rem;
     }
 
     /* Soft Panels */
@@ -501,11 +559,25 @@ FACTOR_LABELS = {
 for k, v in PRESETS['default'].items():
     if f"input_{k}" not in st.session_state:
         st.session_state[f"input_{k}"] = v
+if 'has_predicted' not in st.session_state:
+    st.session_state['has_predicted'] = False
+if 'predicted_profile' not in st.session_state:
+    st.session_state['predicted_profile'] = None
+if 'preset_notice' not in st.session_state:
+    st.session_state['preset_notice'] = None
 
 
 def apply_preset(key):
     for k, v in PRESETS[key].items():
         st.session_state[f"input_{k}"] = v
+    st.session_state['has_predicted'] = False
+    st.session_state['predicted_profile'] = None
+    if key == 'high_risk':
+        st.session_state['preset_notice'] = "Profil Simulasi Risiko Pindah sudah diisikan ke form. Klik Jalankan Prediksi untuk melihat hasil."
+    elif key == 'low_risk':
+        st.session_state['preset_notice'] = "Profil Simulasi Cenderung Bertahan sudah diisikan ke form. Klik Jalankan Prediksi untuk melihat hasil."
+    else:
+        st.session_state['preset_notice'] = None
 
 
 def analyze_participant(profile_dict):
@@ -557,19 +629,46 @@ def analyze_participant(profile_dict):
     return pred_label, base_stay, base_leave, factors[:5], prob_whatif_improve, prob_whatif_risk
 
 
+@st.cache_data
+def load_logo_b64(filename):
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.path.join(base_dir, 'assets', filename),
+        os.path.join('website', 'assets', filename),
+        os.path.join('assets', filename)
+    ]
+    path = next((p for p in candidates if os.path.exists(p)), None)
+    if not path:
+        return ""
+    with open(path, "rb") as f:
+        return base64.b64encode(f.read()).decode("utf-8")
+
+
 # ==============================================================================
 # HEADER APLIKASI
 # ==============================================================================
-st.markdown("""
-<div class="top-header">
-    <div>
-        <div class="eyebrow-text">UAS Bengkel Koding Data Science | UDINUS</div>
-        <h1 class="hero-title">Prediksi Keinginan Pindah Kerja Peserta Pelatihan</h1>
-        <p class="hero-subtitle">Pendukung keputusan rekrutmen berbasis Tuned Random Forest (F1-Score 71.14%, Akurasi 85.31%) bebas data leakage.</p>
-    </div>
-    <div class="student-pill">Alfaturachman Maulana Pahlevi | A11.2025.16609</div>
-</div>
-""", unsafe_allow_html=True)
+logo_udinus_b64 = load_logo_b64("logo_udinus.png")
+logo_bk_b64 = load_logo_b64("logo_bengkel_koding.png")
+
+logos_html = ""
+if logo_udinus_b64:
+    logos_html += f'<img src="data:image/png;base64,{logo_udinus_b64}" alt="Logo UDINUS" style="height: 40px; width: auto; display: block;" />'
+if logo_udinus_b64 and logo_bk_b64:
+    logos_html += '<div class="brand-sep"></div>'
+if logo_bk_b64:
+    logos_html += f'<img src="data:image/png;base64,{logo_bk_b64}" alt="Logo Bengkel Koding" style="height: 34px; width: auto; display: block;" />'
+
+st.markdown(
+    f'<div class="brand-bar">'
+    f'<div class="brand-logos">{logos_html}<span class="brand-tag">UAS Data Science | UDINUS</span></div>'
+    f'<div class="student-pill">Alfaturachman Maulana Pahlevi | A11.2025.16609</div>'
+    f'</div>'
+    f'<div class="top-header">'
+    f'<h1 class="hero-title">Prediksi Keinginan Pindah Kerja Peserta Pelatihan</h1>'
+    f'<p class="hero-subtitle">Pendukung keputusan rekrutmen berbasis Tuned Random Forest (F1-Score 71.14%, Akurasi 85.31%) bebas data leakage.</p>'
+    f'</div>',
+    unsafe_allow_html=True
+)
 
 
 # ==============================================================================
@@ -716,156 +815,198 @@ with tab_prediksi:
         'sertifikasi_it': sertifikasi_it
     }
 
-    pred_label, prob_stay, prob_leave, top_factors, prob_if_improve, prob_if_risk = analyze_participant(active_profile)
+    if submitted:
+        st.session_state['has_predicted'] = True
+        st.session_state['predicted_profile'] = active_profile
+        st.session_state['preset_notice'] = None
 
-    # ---------------- KOLOM KANAN: HASIL PREDIKSI & ANALISIS LENGKAP ----------------
+    # ---------------- KOLOM KANAN: MENUNGGU PREDIKSI / HASIL PREDIKSI ----------------
     with col_result:
-        if prob_leave >= 70.0:
-            risk_cls, risk_txt = "risk-high", "Risiko Pindah Tinggi"
-        elif prob_leave >= 40.0:
-            risk_cls, risk_txt = "risk-med", "Risiko Pindah Sedang"
+        if not st.session_state['has_predicted'] or st.session_state['predicted_profile'] is None:
+            m_best = metadata['best_model_metrics']
+            notice_html = (
+                f'<div class="preset-notice">{st.session_state["preset_notice"]}</div>'
+                if st.session_state.get('preset_notice') else ''
+            )
+            st.markdown(
+                f'{notice_html}'
+                f'<div class="empty-state-card">'
+                f'<div class="card-kicker" style="color: #0052CC;">STATUS PREDIKSI</div>'
+                f'<div style="font-size: 1.25rem; font-weight: 700; color: #0F172A; margin-bottom: 0.45rem;">Menunggu Input &amp; Konfirmasi Prediksi</div>'
+                f'<p style="font-size: 0.87rem; color: #475569; margin: 0 0 0.75rem 0; line-height: 1.5;">'
+                f'Hasil prediksi model belum ditampilkan. Lengkapi profil peserta di kolom kiri atau pilih salah satu tombol simulasi cepat, lalu klik tombol <strong>Jalankan Prediksi</strong>.'
+                f'</p>'
+                f'<div style="font-weight: 700; color: #0F172A; font-size: 0.84rem; margin-bottom: 0.25rem;">Alur Pengujian</div>'
+                f'<ul class="hr-list">'
+                f'<li>Isi 19 fitur profil peserta atau klik <strong>Simulasi Risiko Pindah</strong> / <strong>Simulasi Cenderung Bertahan</strong>.</li>'
+                f'<li>Klik tombol biru <strong>Jalankan Prediksi</strong> untuk menampilkan peluang pindah kerja, faktor paling berpengaruh, simulasi what-if, dan rekomendasi HRD.</li>'
+                f'<li>Klik <strong>Reset Default</strong> untuk mengembalikan form dan tampilan ke kondisi awal.</li>'
+                f'</ul>'
+                f'</div>'
+                f'<div class="apple-card">'
+                f'<div class="card-kicker">MODEL AKTIF (TUNED RANDOM FOREST)</div>'
+                f'<p style="font-size: 0.82rem; color: #64748B; margin: 0;">Dievaluasi pada 3.832 data test bersih bebas duplikat dan data leakage.</p>'
+                f'<div class="mini-kpi-grid">'
+                f'<div class="mini-kpi"><div class="mini-kpi-lbl">Accuracy</div><div class="mini-kpi-val">{m_best["accuracy"]*100:.2f}%</div></div>'
+                f'<div class="mini-kpi"><div class="mini-kpi-lbl">F1-Score</div><div class="mini-kpi-val" style="color:#0052CC;">{m_best["f1"]*100:.2f}%</div></div>'
+                f'<div class="mini-kpi"><div class="mini-kpi-lbl">Recall (Pindah)</div><div class="mini-kpi-val">{m_best["recall"]*100:.2f}%</div></div>'
+                f'<div class="mini-kpi"><div class="mini-kpi-lbl">Precision (Pindah)</div><div class="mini-kpi-val">{m_best["precision"]*100:.2f}%</div></div>'
+                f'</div>'
+                f'</div>'
+                f'<div class="white-card">'
+                f'<div class="card-kicker">4 FAKTOR PALING BERPENGARUH SECARA GLOBAL</div>'
+                f'<p style="font-size: 0.81rem; color: #64748B; margin: 0 0 0.55rem 0;">Bobot fitur tertinggi dari model Tuned Random Forest sebelum prediksi individual dijalankan.</p>'
+                f'<div class="factor-row"><div class="factor-top"><div class="factor-name">Aktivitas Lowongan LinkedIn <span class="factor-val">(Tidak Pernah &amp; Sering)</span></div><span class="delta-pill delta-flat">27.08%</span></div><div class="factor-track"><div style="width: 100%; height: 100%; background-color: #0052CC; border-radius: 999px;"></div></div></div>'
+                f'<div class="factor-row"><div class="factor-top"><div class="factor-name">Skor Kepuasan Kerja</div><span class="delta-pill delta-flat">12.78%</span></div><div class="factor-track"><div style="width: 47.2%; height: 100%; background-color: #0052CC; border-radius: 999px;"></div></div></div>'
+                f'<div class="factor-row"><div class="factor-top"><div class="factor-name">Indeks Pembangunan Kota</div><span class="delta-pill delta-flat">12.12%</span></div><div class="factor-track"><div style="width: 44.8%; height: 100%; background-color: #0052CC; border-radius: 999px;"></div></div></div>'
+                f'<div class="factor-row"><div class="factor-top"><div class="factor-name">Status Perusahaan Tidak Diketahui <span class="factor-val">(Ukuran &amp; Tipe)</span></div><span class="delta-pill delta-flat">8.81%</span></div><div class="factor-track"><div style="width: 32.5%; height: 100%; background-color: #0052CC; border-radius: 999px;"></div></div></div>'
+                f'</div>',
+                unsafe_allow_html=True
+            )
         else:
-            risk_cls, risk_txt = "risk-low", "Risiko Pindah Rendah"
+            eval_profile = st.session_state['predicted_profile']
+            pred_label, prob_stay, prob_leave, top_factors, prob_if_improve, prob_if_risk = analyze_participant(eval_profile)
+            p_linkedin = eval_profile['akses_lamaran_linkedin']
+            p_kepuasan = eval_profile['skor_kepuasan_kerja']
+            p_gaji = eval_profile['persentase_kenaikan_gaji']
+            p_ukuran = eval_profile['ukuran_perusahaan']
+            p_tipe = eval_profile['tipe_perusahaan']
 
-        # 1. Kartu Hasil Prediksi + Distribusi Probabilitas terpadu
-        if pred_label == 1:
-            banner_cls = "result-leave"
-            kicker_col = "#991B1B"
-            title_cls = "result-title-leave"
-            title_txt = "Berpotensi Ingin Pindah Kerja (Kelas 1)"
-            summary_txt = f"Model memprediksi peserta cenderung mencari pekerjaan baru dengan tingkat keyakinan <strong>{prob_leave:.2f}%</strong>."
-        else:
-            banner_cls = "result-stay"
-            kicker_col = "#166534"
-            title_cls = "result-title-stay"
-            title_txt = "Cenderung Bertahan / Tidak Pindah (Kelas 0)"
-            summary_txt = f"Model memprediksi peserta cenderung bertahan di pekerjaannya sekarang dengan keyakinan <strong>{prob_stay:.2f}%</strong>."
-
-        st.markdown(f"""
-        <div class="{banner_cls}">
-            <div class="result-head">
-                <div class="card-kicker" style="color: {kicker_col}; margin-bottom: 0;">HASIL PREDIKSI MODEL</div>
-                <span class="risk-badge {risk_cls}">{risk_txt}</span>
-            </div>
-            <div class="{title_cls}">{title_txt}</div>
-            <p style="margin: 0 0 0.5rem 0; color: #1E293B; font-size: 0.88rem; line-height: 1.45;">{summary_txt}</p>
-            <div class="prob-grid">
-                <div class="prob-box">
-                    <div class="prob-box-label">Peluang Bertahan (Kelas 0)</div>
-                    <div class="prob-box-val" style="color: #15803D;">{prob_stay:.2f}%</div>
-                </div>
-                <div class="prob-box">
-                    <div class="prob-box-label">Peluang Pindah Kerja (Kelas 1)</div>
-                    <div class="prob-box-val" style="color: #B91C1C;">{prob_leave:.2f}%</div>
-                </div>
-            </div>
-            <div class="bar-row">
-                <div class="bar-meta"><span>Bertahan (Kelas 0)</span><strong>{prob_stay:.2f}%</strong></div>
-                <div class="bar-track"><div class="bar-fill-stay" style="width: {min(max(prob_stay, 1.0), 100.0):.1f}%;"></div></div>
-            </div>
-            <div class="bar-row">
-                <div class="bar-meta"><span>Ingin Pindah Kerja (Kelas 1)</span><strong>{prob_leave:.2f}%</strong></div>
-                <div class="bar-track"><div class="bar-fill-leave" style="width: {min(max(prob_leave, 1.0), 100.0):.1f}%;"></div></div>
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
-
-        # 2. Kartu Faktor Paling Berpengaruh untuk Profil Peserta Ini (dihitung live dari model)
-        max_abs_delta = max([abs(f['delta']) for f in top_factors] + [1.0])
-        factor_rows_html = []
-        for f in top_factors:
-            d = f['delta']
-            bar_w = min(max((abs(d) / max_abs_delta) * 100.0, 6.0), 100.0)
-            if d >= 1.0:
-                pill_cls = "delta-up"
-                pill_txt = f"+{d:.1f}% dorong pindah"
-                fill_col = "#DC2626"
-            elif d <= -1.0:
-                pill_cls = "delta-down"
-                pill_txt = f"{d:.1f}% tahan bertahan"
-                fill_col = "#16A34A"
+            if prob_leave >= 70.0:
+                risk_cls, risk_txt = "risk-high", "Risiko Pindah Tinggi"
+            elif prob_leave >= 40.0:
+                risk_cls, risk_txt = "risk-med", "Risiko Pindah Sedang"
             else:
-                pill_cls = "delta-flat"
-                pill_txt = f"{d:+.1f}% netral"
-                fill_col = "#94A3B8"
+                risk_cls, risk_txt = "risk-low", "Risiko Pindah Rendah"
 
-            factor_rows_html.append(
-                f'<div class="factor-row">'
-                f'<div class="factor-top">'
-                f'<div class="factor-name">{f["label"]} <span class="factor-val">({f["value_str"]})</span></div>'
-                f'<span class="delta-pill {pill_cls}">{pill_txt}</span>'
+            # 1. Kartu Hasil Prediksi + Distribusi Probabilitas terpadu
+            if pred_label == 1:
+                banner_cls = "result-leave"
+                kicker_col = "#991B1B"
+                title_cls = "result-title-leave"
+                title_txt = "Berpotensi Ingin Pindah Kerja (Kelas 1)"
+                summary_txt = f"Model memprediksi peserta cenderung mencari pekerjaan baru dengan tingkat keyakinan <strong>{prob_leave:.2f}%</strong>."
+            else:
+                banner_cls = "result-stay"
+                kicker_col = "#166534"
+                title_cls = "result-title-stay"
+                title_txt = "Cenderung Bertahan / Tidak Pindah (Kelas 0)"
+                summary_txt = f"Model memprediksi peserta cenderung bertahan di pekerjaannya sekarang dengan keyakinan <strong>{prob_stay:.2f}%</strong>."
+
+            st.markdown(
+                f'<div class="{banner_cls}">'
+                f'<div class="result-head">'
+                f'<div class="card-kicker" style="color: {kicker_col}; margin-bottom: 0;">HASIL PREDIKSI MODEL</div>'
+                f'<span class="risk-badge {risk_cls}">{risk_txt}</span>'
                 f'</div>'
-                f'<div class="factor-track">'
-                f'<div style="width: {bar_w:.1f}%; height: 100%; background-color: {fill_col}; border-radius: 999px;"></div>'
+                f'<div class="{title_cls}">{title_txt}</div>'
+                f'<p style="margin: 0 0 0.5rem 0; color: #1E293B; font-size: 0.88rem; line-height: 1.45;">{summary_txt}</p>'
+                f'<div class="prob-grid">'
+                f'<div class="prob-box"><div class="prob-box-label">Peluang Bertahan (Kelas 0)</div><div class="prob-box-val" style="color: #15803D;">{prob_stay:.2f}%</div></div>'
+                f'<div class="prob-box"><div class="prob-box-label">Peluang Pindah Kerja (Kelas 1)</div><div class="prob-box-val" style="color: #B91C1C;">{prob_leave:.2f}%</div></div>'
                 f'</div>'
-                f'</div>'
+                f'<div class="bar-row"><div class="bar-meta"><span>Bertahan (Kelas 0)</span><strong>{prob_stay:.2f}%</strong></div><div class="bar-track"><div class="bar-fill-stay" style="width: {min(max(prob_stay, 1.0), 100.0):.1f}%;"></div></div></div>'
+                f'<div class="bar-row"><div class="bar-meta"><span>Ingin Pindah Kerja (Kelas 1)</span><strong>{prob_leave:.2f}%</strong></div><div class="bar-track"><div class="bar-fill-leave" style="width: {min(max(prob_leave, 1.0), 100.0):.1f}%;"></div></div></div>'
+                f'</div>',
+                unsafe_allow_html=True
             )
 
-        st.markdown(
-            f'<div class="white-card">'
-            f'<div class="card-kicker">FAKTOR PALING BERPENGARUH PADA PESERTA INI</div>'
-            f'<p style="font-size: 0.81rem; color: #64748B; margin: 0 0 0.55rem 0;">'
-            f'Pengaruh nyata tiap input terhadap peluang pindah kerja dibandingkan kondisi rata-rata peserta.'
-            f'</p>'
-            f'{"".join(factor_rows_html)}'
-            f'</div>',
-            unsafe_allow_html=True
-        )
+            # 2. Kartu Faktor Paling Berpengaruh untuk Profil Peserta Ini (dihitung live dari model)
+            max_abs_delta = max([abs(f['delta']) for f in top_factors] + [1.0])
+            factor_rows_html = []
+            for f in top_factors:
+                d = f['delta']
+                bar_w = min(max((abs(d) / max_abs_delta) * 100.0, 6.0), 100.0)
+                if d >= 1.0:
+                    pill_cls = "delta-up"
+                    pill_txt = f"+{d:.1f}% dorong pindah"
+                    fill_col = "#DC2626"
+                elif d <= -1.0:
+                    pill_cls = "delta-down"
+                    pill_txt = f"{d:.1f}% tahan bertahan"
+                    fill_col = "#16A34A"
+                else:
+                    pill_cls = "delta-flat"
+                    pill_txt = f"{d:+.1f}% netral"
+                    fill_col = "#94A3B8"
 
-        # 3. Ringkasan 4 Sinyal Kunci + Simulasi What-If + Rekomendasi HRD
-        li_tag = ("sig-tag-risk", "Aktif cari kerja") if akses_lamaran_linkedin == "Sering" else (
-            ("sig-tag-warn", "Mulai memantau") if akses_lamaran_linkedin == "Kadang" else ("sig-tag-ok", "Stabil")
-        )
-        kep_tag = ("sig-tag-risk", "Kepuasan rendah") if skor_kepuasan_kerja < 55 else (
-            ("sig-tag-warn", "Perlu perhatian") if skor_kepuasan_kerja < 72 else ("sig-tag-ok", "Cukup puas")
-        )
-        gaji_tag = ("sig-tag-risk", "Kenaikan minim") if persentase_kenaikan_gaji < 6 else (
-            ("sig-tag-warn", "Standar") if persentase_kenaikan_gaji < 12 else ("sig-tag-ok", "Kompetitif")
-        )
-        comp_unk = (ukuran_perusahaan == "Tidak Diketahui" or tipe_perusahaan == "Tidak Diketahui")
-        comp_val = "Tidak Diketahui" if comp_unk else f"{ukuran_perusahaan}"
-        comp_tag = ("sig-tag-risk", "2x lebih berpeluang pindah") if comp_unk else ("sig-tag-ok", "Terdata bekerja")
+                factor_rows_html.append(
+                    f'<div class="factor-row">'
+                    f'<div class="factor-top">'
+                    f'<div class="factor-name">{f["label"]} <span class="factor-val">({f["value_str"]})</span></div>'
+                    f'<span class="delta-pill {pill_cls}">{pill_txt}</span>'
+                    f'</div>'
+                    f'<div class="factor-track">'
+                    f'<div style="width: {bar_w:.1f}%; height: 100%; background-color: {fill_col}; border-radius: 999px;"></div>'
+                    f'</div>'
+                    f'</div>'
+                )
 
-        if pred_label == 1:
-            whatif_html = (
-                f"<strong>Simulasi Retensi (What-If):</strong> Jika kepuasan kerja ditingkatkan ke <strong>82</strong>, "
-                f"kenaikan gaji ke <strong>15%</strong>, dan aktivitas LinkedIn turun ke <strong>Tidak Pernah</strong>, "
-                f"peluang pindah turun dari <strong>{prob_leave:.1f}%</strong> menjadi <strong>{prob_if_improve:.1f}%</strong>."
+            st.markdown(
+                f'<div class="white-card">'
+                f'<div class="card-kicker">FAKTOR PALING BERPENGARUH PADA PESERTA INI</div>'
+                f'<p style="font-size: 0.81rem; color: #64748B; margin: 0 0 0.55rem 0;">'
+                f'Pengaruh nyata tiap input terhadap peluang pindah kerja dibandingkan kondisi rata-rata peserta.'
+                f'</p>'
+                f'{"".join(factor_rows_html)}'
+                f'</div>',
+                unsafe_allow_html=True
             )
-            hr_actions = [
-                "Prioritaskan wawancara cepat jika skor tes awal dan penyelesaian modul memenuhi standar rekrutmen.",
-                "Fokuskan tawaran kerja pada kejelasan jalur karir, lingkungan kerja, dan paket kompensasi kompetitif.",
-                "Pantau progres pelatihan secara rutin agar biaya pelatihan terkonversi menjadi kandidat siap rekrut."
-            ]
-        else:
-            whatif_html = (
-                f"<strong>Simulasi Sensitivitas (What-If):</strong> Jika kepuasan kerja peserta turun ke <strong>45</strong> "
-                f"dan mulai <strong>Sering</strong> membuka LinkedIn, peluang pindah kerja akan naik dari "
-                f"<strong>{prob_leave:.1f}%</strong> menjadi <strong>{prob_if_risk:.1f}%</strong>."
+
+            # 3. Ringkasan 4 Sinyal Kunci + Simulasi What-If + Rekomendasi HRD
+            li_tag = ("sig-tag-risk", "Aktif cari kerja") if p_linkedin == "Sering" else (
+                ("sig-tag-warn", "Mulai memantau") if p_linkedin == "Kadang" else ("sig-tag-ok", "Stabil")
             )
-            hr_actions = [
-                "Peserta cenderung stabil di perusahaan asalnya sehingga risiko pindah dalam waktu dekat rendah.",
-                "Cocok diarahkan ke jalur pengembangan kompetensi atau proyek kolaborasi jangka menengah.",
-                "Jika ingin direkrut, tawarkan nilai tambah peran atau tantangan proyek yang lebih tinggi dari posisi saat ini."
-            ]
+            kep_tag = ("sig-tag-risk", "Kepuasan rendah") if p_kepuasan < 55 else (
+                ("sig-tag-warn", "Perlu perhatian") if p_kepuasan < 72 else ("sig-tag-ok", "Cukup puas")
+            )
+            gaji_tag = ("sig-tag-risk", "Kenaikan minim") if p_gaji < 6 else (
+                ("sig-tag-warn", "Standar") if p_gaji < 12 else ("sig-tag-ok", "Kompetitif")
+            )
+            comp_unk = (p_ukuran == "Tidak Diketahui" or p_tipe == "Tidak Diketahui")
+            comp_val = "Tidak Diketahui" if comp_unk else f"{p_ukuran}"
+            comp_tag = ("sig-tag-risk", "2x lebih berpeluang pindah") if comp_unk else ("sig-tag-ok", "Terdata bekerja")
 
-        hr_li_html = "".join([f"<li>{item}</li>" for item in hr_actions])
+            if pred_label == 1:
+                whatif_html = (
+                    f"<strong>Simulasi Retensi (What-If):</strong> Jika kepuasan kerja ditingkatkan ke <strong>82</strong>, "
+                    f"kenaikan gaji ke <strong>15%</strong>, dan aktivitas LinkedIn turun ke <strong>Tidak Pernah</strong>, "
+                    f"peluang pindah turun dari <strong>{prob_leave:.1f}%</strong> menjadi <strong>{prob_if_improve:.1f}%</strong>."
+                )
+                hr_actions = [
+                    "Prioritaskan wawancara cepat jika skor tes awal dan penyelesaian modul memenuhi standar rekrutmen.",
+                    "Fokuskan tawaran kerja pada kejelasan jalur karir, lingkungan kerja, dan paket kompensasi kompetitif.",
+                    "Pantau progres pelatihan secara rutin agar biaya pelatihan terkonversi menjadi kandidat siap rekrut."
+                ]
+            else:
+                whatif_html = (
+                    f"<strong>Simulasi Sensitivitas (What-If):</strong> Jika kepuasan kerja peserta turun ke <strong>45</strong> "
+                    f"dan mulai <strong>Sering</strong> membuka LinkedIn, peluang pindah kerja akan naik dari "
+                    f"<strong>{prob_leave:.1f}%</strong> menjadi <strong>{prob_if_risk:.1f}%</strong>."
+                )
+                hr_actions = [
+                    "Peserta cenderung stabil di perusahaan asalnya sehingga risiko pindah dalam waktu dekat rendah.",
+                    "Cocok diarahkan ke jalur pengembangan kompetensi atau proyek kolaborasi jangka menengah.",
+                    "Jika ingin direkrut, tawarkan nilai tambah peran atau tantangan proyek yang lebih tinggi dari posisi saat ini."
+                ]
 
-        st.markdown(
-            f'<div class="apple-card">'
-            f'<div class="card-kicker">RINGKASAN SINYAL PROFIL &amp; REKOMENDASI HRD</div>'
-            f'<div class="signal-grid">'
-            f'<div class="signal-item"><div class="signal-lbl">Aktivitas LinkedIn</div><div class="signal-val">{akses_lamaran_linkedin}</div><div class="{li_tag[0]}">{li_tag[1]}</div></div>'
-            f'<div class="signal-item"><div class="signal-lbl">Skor Kepuasan Kerja</div><div class="signal-val">{skor_kepuasan_kerja:.1f} / 100</div><div class="{kep_tag[0]}">{kep_tag[1]}</div></div>'
-            f'<div class="signal-item"><div class="signal-lbl">Kenaikan Gaji Terakhir</div><div class="signal-val">{persentase_kenaikan_gaji:.1f}%</div><div class="{gaji_tag[0]}">{gaji_tag[1]}</div></div>'
-            f'<div class="signal-item"><div class="signal-lbl">Status Perusahaan</div><div class="signal-val">{comp_val}</div><div class="{comp_tag[0]}">{comp_tag[1]}</div></div>'
-            f'</div>'
-            f'<div class="whatif-box">{whatif_html}</div>'
-            f'<div style="font-weight: 700; color: #0F172A; font-size: 0.85rem; margin-top: 0.8rem;">Rekomendasi Tindakan HRD</div>'
-            f'<ul class="hr-list">{hr_li_html}</ul>'
-            f'</div>',
-            unsafe_allow_html=True
-        )
+            hr_li_html = "".join([f"<li>{item}</li>" for item in hr_actions])
+
+            st.markdown(
+                f'<div class="apple-card">'
+                f'<div class="card-kicker">RINGKASAN SINYAL PROFIL &amp; REKOMENDASI HRD</div>'
+                f'<div class="signal-grid">'
+                f'<div class="signal-item"><div class="signal-lbl">Aktivitas LinkedIn</div><div class="signal-val">{p_linkedin}</div><div class="{li_tag[0]}">{li_tag[1]}</div></div>'
+                f'<div class="signal-item"><div class="signal-lbl">Skor Kepuasan Kerja</div><div class="signal-val">{p_kepuasan:.1f} / 100</div><div class="{kep_tag[0]}">{kep_tag[1]}</div></div>'
+                f'<div class="signal-item"><div class="signal-lbl">Kenaikan Gaji Terakhir</div><div class="signal-val">{p_gaji:.1f}%</div><div class="{gaji_tag[0]}">{gaji_tag[1]}</div></div>'
+                f'<div class="signal-item"><div class="signal-lbl">Status Perusahaan</div><div class="signal-val">{comp_val}</div><div class="{comp_tag[0]}">{comp_tag[1]}</div></div>'
+                f'</div>'
+                f'<div class="whatif-box">{whatif_html}</div>'
+                f'<div style="font-weight: 700; color: #0F172A; font-size: 0.85rem; margin-top: 0.8rem;">Rekomendasi Tindakan HRD</div>'
+                f'<ul class="hr-list">{hr_li_html}</ul>'
+                f'</div>',
+                unsafe_allow_html=True
+            )
 
 
 # ==============================================================================
